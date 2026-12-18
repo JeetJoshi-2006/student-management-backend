@@ -12,9 +12,9 @@ connection =psycopg2.connect(
 )
 
 class Student(BaseModel):
-    id : int
-    name: str
-    course: str
+    id : int = None #used to handle missing parameter during patch request it sets 'id' by default to None 
+    name: str = None
+    course: str = None
 
 
 # Get all students
@@ -77,7 +77,7 @@ def createStudentRecord(student : Student):#body content will automatically pass
 def updateStudentRecord(id:int,student:Student):#path parameter i.e. id should be written first 
    try:
         cursor=connection.cursor()
-        cursor.execute('UPDATE students SET id=%s,name=%s,course =%s WHERE id=%s',(student.id , student.name,student.course,id))
+        cursor.execute('UPDATE students SET id=%s,name=%s,course =%s WHERE id=%s',(student.id,student.name,student.course,id))
         #by default UPDATE ignores missing IDs
         if(cursor.rowcount==0): #cursor.rowcount returns the number of affected rows , if it is 0 that means no changes were made in UPDATE
             cursor.close()
@@ -88,3 +88,41 @@ def updateStudentRecord(id:int,student:Student):#path parameter i.e. id should b
         raise HTTPException(status_code=200,detail='Record updated successfully')
    except psycopg2.IntegrityError:
         raise HTTPException(status_code=400,detail='New ID already exists')
+
+#Partial update
+@app.patch('/students/{id}')
+def partialUpdate(id:int,student:Student):
+    cursor = connection.cursor()
+    if(student.name != None):
+        cursor.execute('UPDATE students SET name=%s WHERE id=%s',(student.name,id))
+    if(student.id != None):
+        cursor.execute('UPDATE students SET name=%s WHERE id=%s',(student.id,id))
+    if(student.course != None):
+        cursor.execute('UPDATE students SET name=%s WHERE id=%s',(student.course,id))
+    if(cursor.rowcount==0): #cursor.rowcount returns the number of affected rows , if it is 0 that means no changes were made in UPDATE
+                cursor.close()
+                raise HTTPException(status_code=400,detail='ID does not exist')
+    connection.commit()
+    cursor.close()
+    raise HTTPException(status_code=200, detail='Record partially updated')
+
+@app.delete('/students/{id}')
+def deleteRecord(id: int):
+    cursor = connection.cursor()
+
+    cursor.execute(
+        'DELETE FROM students WHERE id=%s',
+        (id,)
+    )
+    #DELETE by default does not handle missing ID exception we need to handle it explicitly
+    if cursor.rowcount == 0:
+        cursor.close()
+        raise HTTPException(
+            status_code=404,
+            detail='ID does not exist'
+        )
+
+    connection.commit()
+    cursor.close()
+
+    raise HTTPException(status_code=200,detail='Record successfully deleted')
