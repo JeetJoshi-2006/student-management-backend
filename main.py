@@ -72,3 +72,19 @@ def createStudentRecord(student : Student):#body content will automatically pass
 
         raise HTTPException(status_code=400,detail='Student id already exists')
 
+#Update Student Record
+@app.put('/students/{id}')
+def updateStudentRecord(id:int,student:Student):#path parameter i.e. id should be written first 
+   try:
+        cursor=connection.cursor()
+        cursor.execute('UPDATE students SET id=%s,name=%s,course =%s WHERE id=%s',(student.id , student.name,student.course,id))
+        #by default UPDATE ignores missing IDs
+        if(cursor.rowcount==0): #cursor.rowcount returns the number of affected rows , if it is 0 that means no changes were made in UPDATE
+            cursor.close()
+            raise HTTPException(status_code=400,detail='ID does not exist')
+        connection.commit()
+        cursor.close()
+
+        raise HTTPException(status_code=200,detail='Record updated successfully')
+   except psycopg2.IntegrityError:
+        raise HTTPException(status_code=400,detail='New ID already exists')
