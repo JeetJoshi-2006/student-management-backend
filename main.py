@@ -1,6 +1,6 @@
-from fastapi import FastAPI
-import psycopg2
-
+from fastapi import FastAPI , HTTPException
+import psycopg2 #used to connect postgres with fastAPI
+from pydantic import BaseModel #pydantic used for data validation
 app = FastAPI()
 
 connection =psycopg2.connect(
@@ -10,6 +10,12 @@ connection =psycopg2.connect(
     user = 'postgres',
     password = 'jeet'
 )
+
+class Student(BaseModel):
+    id : int
+    name: str
+    course: str
+
 
 # Get all students
 @app.get('/students')
@@ -34,12 +40,35 @@ def getAllStudents():
 
 # get single student api
 @app.get('/students/{id}')# id is variable, {} is convention in fastAPI as it is extracted from url it will be string
-def fetchSingleStudent(id:int):#data validation of id input by fastAPI (check by giving string paramter in id) does not abruptly shutdown server it return an exception
+def fetchSingleStudent(id:int): #data validation of id input by fastAPI (check by giving string paramter in id) does not abruptly shutdown server it return an exception
+    try: 
         cursor = connection.cursor()
         cursor.execute('SELECT * FROM students WHERE id=%s',(id,))
         row = cursor.fetchone()#it will return tuple
+
+        cursor.close()
         return {
              'id':row[0],
              'name':row[1],
              'course':row[2]
         }
+    except:
+        raise HTTPException(status_code=404,detail='ID not found')
+
+#Create student record
+@app.post('/students')
+def createStudentRecord(student : Student):#body content will automatically passed into the function as its parameter here 'student' and we will convert it to object of class "Student"
+#dict cannot be directly used for validation convert it to "Student" class inherited from baseModel
+    try:
+        cursor = connection.cursor()
+        cursor.execute('INSERT INTO students VALUES(%s,%s,%s)',(student.id,student.name,student.course))
+        connection.commit()
+
+        cursor.close()
+        raise HTTPException(status_code=200,detail='Student record successfully created')
+    except psycopg2.IntegrityError:
+        connection.rollback()#if partially commited rollback
+        cursor.close()
+
+        raise HTTPException(status_code=400,detail='Student id already exists')
+
