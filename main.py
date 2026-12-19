@@ -1,15 +1,48 @@
 from fastapi import FastAPI , HTTPException
 import psycopg2 #used to connect postgres with fastAPI
 from pydantic import BaseModel #pydantic used for data validation
+from dotenv import load_dotenv
+import os
+load_dotenv()
+
+# Import CORS middleware
+from fastapi.middleware.cors import CORSMiddleware
 app = FastAPI()
 
-connection =psycopg2.connect(
-    host = 'localhost',
-    port = '5432',
-    database = 'postgres',
-    user = 'postgres',
-    password = 'jeet'
+# Add CORS middleware to FastAPI
+app.add_middleware(
+    CORSMiddleware,
+
+    # Allow requests only from these frontend origins
+    allow_origins= ["*"],
+
+    # Allow cookies and authentication credentials
+    allow_credentials=False,
+
+    # Allow all HTTP methods (GET, POST, PUT, PATCH, DELETE, etc.)
+    allow_methods=["*"],
+
+    # Allow all request headers (Authorization, Content-Type, etc.)
+    allow_headers=["*"]
 )
+
+# Home route
+@app.get("/")
+def home():
+    return {"message": "FastAPI server is running"}
+
+# LOCALDATABASE CONNECTION 
+# connection =psycopg2.connect(
+#     host = 'localhost',
+#     port = '5432',
+#     database = 'postgres',
+#     user = 'postgres',
+#     password = 'jeet'
+# )
+
+# Connect Remote NeonDB
+connection =psycopg2.connect(os.getenv('DATABASE_URL'))
+
 
 class Student(BaseModel):
     id : int = None #used to handle missing parameter during patch request it sets 'id' by default to None 
@@ -21,7 +54,7 @@ class Student(BaseModel):
 @app.get('/students')
 def getAllStudents():
     cursor = connection.cursor()
-    cursor.execute('SELECT * FROM students')
+    cursor.execute('SELECT * FROM students ORDER BY id ASC')
     rows = cursor.fetchall()
     #print(rows) -->[(102, 'elon', 'React'), (101, 'Steve Jobs', 'AI')] --> list of tuples
     #we need list of dictionary as supported by json formatted
