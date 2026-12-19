@@ -1,15 +1,19 @@
 from fastapi import FastAPI , HTTPException
 import psycopg2 #used to connect postgres with fastAPI
 from pydantic import BaseModel #pydantic used for data validation
+from dotenv import load_dotenv
+import os
+load_dotenv()
 app = FastAPI()
 
-connection =psycopg2.connect(
-    host = 'localhost',
-    port = '5432',
-    database = 'postgres',
-    user = 'postgres',
-    password = 'jeet'
-)
+# connection =psycopg2.connect(
+#     host = 'localhost',
+#     port = '5432',
+#     database = 'postgres',
+#     user = 'postgres',
+#     password = 'jeet'
+# )
+connection = psycopg2.connect(os.getenv('DATABASE_URL'))
 
 class Student(BaseModel):
     id : int = None #used to handle missing parameter during patch request it sets 'id' by default to None 
